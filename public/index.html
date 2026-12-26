@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>家里点菜</title>
+<meta name="description" content="洺辰点菜，爸爸看单做菜">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <h1>家里点菜</h1>
+    <p class="sub" id="roleHint">洺辰点菜，爸爸那边马上能看到</p>
+    <div class="role-switch" role="group" aria-label="选择身份">
+      <button type="button" id="roleSon" class="role-btn">我是洺辰 · 点菜</button>
+      <button type="button" id="roleDad" class="role-btn">我是爸爸 · 做菜</button>
+    </div>
+  </header>
+
+  <section class="card" id="orderCard">
+    <h2>今日点单 <span class="count" id="pendingCount"></span></h2>
+    <div id="orders"></div>
+    <button type="button" id="clearDone" class="ghost-btn">清掉已完成和已取消</button>
+  </section>
+
+  <section class="card" id="menuCard">
+    <h2 id="menuTitle">想吃什么，点一下就下单</h2>
+    <label class="note-label" for="noteInput">备注（可选，会带到下一道菜上）</label>
+    <input id="noteInput" type="text" maxlength="100" placeholder="比如：少辣、多放葱、不要香菜">
+    <div id="menu"></div>
+    <div class="custom">
+      <h3>菜单上没有？自己写</h3>
+      <div class="custom-row">
+        <input id="customDish" type="text" maxlength="40" placeholder="菜名，比如：西红柿鸡蛋面">
+        <button type="button" id="customBtn" class="primary-btn">点这道</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="msgCard">
+    <h2>留言</h2>
+    <div id="messages"></div>
+    <div class="custom-row">
+      <input id="msgInput" type="text" maxlength="200" placeholder="给爸爸留言">
+      <button type="button" id="msgBtn" class="primary-btn">发送</button>
+    </div>
+  </section>
+
+  <p class="foot">两边打开同一个链接就能同步。免费服务器闲置后首次打开要等约一分钟。</p>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
