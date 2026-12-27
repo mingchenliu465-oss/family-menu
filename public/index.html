@@ -2,54 +2,101 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>家里点菜</title>
 <meta name="description" content="洺辰点菜，爸爸看单做菜">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main class="wrap">
-  <header class="top">
-    <h1>家里点菜</h1>
-    <p class="sub" id="roleHint">洺辰点菜，爸爸那边马上能看到</p>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="bowl" viewBox="0 0 48 48">
+    <path d="M4 23h40c-1 10-10 18-20 18S5 33 4 23Z" fill="currentColor" stroke="none"/>
+    <path d="M17 42h14M5 19h24l15-8M27 18 39 4M11 15c4-5-4-6 0-11m8 11c4-5-4-6 0-11" stroke-width="3.2"/>
+    <path d="M11 28q2 5 7 6" stroke="white" stroke-width="2.5"/>
+  </symbol>
+  <symbol id="chef" viewBox="0 0 24 24">
+    <path d="M5 15a5 5 0 0 1 1-10 7 7 0 0 1 12 0 5 5 0 0 1 1 10v6H5zm0 2h14M12 12v5"/>
+  </symbol>
+  <symbol id="menuIcon" viewBox="0 0 24 24">
+    <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9l4 .5M5 13l4 .5m6-4 4-.5m-4 4.5 4-.5"/>
+  </symbol>
+  <symbol id="list" viewBox="0 0 24 24">
+    <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 11h8m-8 5h5"/>
+    <rect x="8" y="2" width="8" height="5" rx="2"/>
+  </symbol>
+  <symbol id="chat" viewBox="0 0 24 24">
+    <path d="M21.5 11.5a9.5 9 0 0 1-13 8.4L3 21.5l1.4-4.6a9.5 9 0 1 1 17.1-5.4Z"/>
+    <path d="M8 12h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.5"/>
+  </symbol>
+  <symbol id="pen" viewBox="0 0 24 24">
+    <path d="m4 16-1 5 5-1L21 7a2 2 0 0 0-4-4L4 16Zm10-10 4 4"/>
+  </symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24">
+    <path d="M5 10a7 7 0 1 1 14 0q0 5 2 7H3q2-2 2-7ZM10 20q2 3 4 0M2 7l2-3m16 0 2 3"/>
+  </symbol>
+</svg>
+<header class="top">
+  <div class="wrap">
+    <h1><svg aria-hidden="true"><use href="#bowl"/></svg>家里点菜</h1>
+    <div id="sync" role="status">连接中</div>
     <div class="role-switch" role="group" aria-label="选择身份">
-      <button type="button" id="roleSon" class="role-btn">我是洺辰 · 点菜</button>
-      <button type="button" id="roleDad" class="role-btn">我是爸爸 · 做菜</button>
+      <button id="roleSon"><svg aria-hidden="true"><use href="#menuIcon"/></svg>洺辰点菜</button>
+      <button id="roleDad"><svg aria-hidden="true"><use href="#chef"/></svg>爸爸看单</button>
     </div>
-  </header>
+  </div>
+</header>
 
-  <section class="card" id="orderCard">
-    <h2>今日点单 <span class="count" id="pendingCount"></span></h2>
-    <div id="orders"></div>
-    <button type="button" id="clearDone" class="ghost-btn">清掉已完成和已取消</button>
+<main class="wrap">
+  <p id="network" role="status" hidden>暂时连不上厨房，正在自动重试。首次打开可能需要约一分钟。</p>
+  <section class="hero">
+    <div>
+      <h2 id="greeting">今天想吃什么？</h2>
+      <p id="roleHint">点一下菜名，爸爸就能看到。</p>
+    </div>
+    <img src="images/kitchen.webp" alt="">
   </section>
 
-  <section class="card" id="menuCard">
-    <h2 id="menuTitle">想吃什么，点一下就下单</h2>
-    <label class="note-label" for="noteInput">备注（可选，会带到下一道菜上）</label>
-    <input id="noteInput" type="text" maxlength="100" placeholder="比如：少辣、多放葱、不要香菜">
-    <div id="menu"></div>
-    <div class="custom">
-      <h3>菜单上没有？自己写</h3>
+  <div class="layout">
+    <section id="menuCard" aria-label="菜单">
+      <div class="categories" id="categories" role="group" aria-label="菜品分类"></div>
       <div class="custom-row">
-        <input id="customDish" type="text" maxlength="40" placeholder="菜名，比如：西红柿鸡蛋面">
+        <label class="note">
+          <svg aria-hidden="true"><use href="#pen"/></svg>
+          <input id="noteInput" type="text" maxlength="100" aria-label="下一道菜的备注" placeholder="下一道菜的备注">
+        </label>
+        <button id="customToggle" aria-expanded="false" aria-controls="customRow"><svg aria-hidden="true"><use href="#plus"/></svg>自写菜名</button>
+      </div>
+      <div class="custom-row" id="customRow" hidden>
+        <input id="customDish" type="text" maxlength="40" aria-label="自写菜名" placeholder="想吃的菜名">
         <button type="button" id="customBtn" class="primary-btn">点这道</button>
       </div>
-    </div>
-  </section>
+      <div id="menu" class="dish-grid"></div>
+    </section>
 
-  <section class="card" id="msgCard">
-    <h2>留言</h2>
-    <div id="messages"></div>
-    <div class="custom-row">
-      <input id="msgInput" type="text" maxlength="200" placeholder="给爸爸留言">
-      <button type="button" id="msgBtn" class="primary-btn">发送</button>
-    </div>
-  </section>
+    <section class="card" id="orderCard">
+      <h2><svg aria-hidden="true"><use href="#list"/></svg>今日点单<span class="count" id="pendingCount"></span></h2>
+      <div id="newOrders" role="status" hidden><svg aria-hidden="true"><use href="#bell"/></svg><span id="newText"></span></div>
+      <div id="orders"><p class="empty">正在查看点单…</p></div>
+      <button type="button" id="clearDone" hidden>清掉已完成和已取消</button>
+    </section>
 
-  <p class="foot">两边打开同一个链接就能同步。免费服务器闲置后首次打开要等约一分钟。</p>
+    <section class="card" id="msgCard">
+      <h2><svg aria-hidden="true"><use href="#chat"/></svg>家里留言</h2>
+      <div id="messages"><p class="empty">正在查看留言…</p></div>
+      <div class="custom-row">
+        <input id="msgInput" type="text" maxlength="200" aria-label="留言" placeholder="给爸爸留言">
+        <button type="button" id="msgBtn" class="primary-btn">发送</button>
+      </div>
+    </section>
+  </div>
 </main>
-<div id="toast" class="toast" hidden></div>
+<nav aria-label="切换页面">
+  <button data-view="menuCard"><svg aria-hidden="true"><use href="#menuIcon"/></svg>菜单</button>
+  <button data-view="orderCard"><svg aria-hidden="true"><use href="#list"/></svg>点单<span id="orderDot" hidden></span></button>
+  <button data-view="msgCard"><svg aria-hidden="true"><use href="#chat"/></svg>留言<span id="msgDot" hidden></span></button>
+</nav>
+<div id="toast" class="toast" role="status" hidden></div>
 <script src="app.js"></script>
 </body>
 </html>
