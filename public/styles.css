@@ -123,7 +123,10 @@ main { padding-bottom: calc(var(--dock) + 24px); }
   position: absolute; top: 7px; left: 7px; border-radius: 9px; padding: 1px 7px;
   background: #ffe6d8; color: #ab2e17; font-size: 16px;
 }
-.ordered { left: auto; right: 7px; background: var(--ink); color: white; }
+.ordered { left: auto; right: 7px; background: var(--ink); color: white; display: inline-flex; align-items: center; gap: 2px; padding-right: 2px; }
+.menu-minus { display: grid; place-items: center; width: 30px; height: 30px; margin: -4px 0; border-radius: 50%; background: #ffffff2e; cursor: pointer; }
+.menu-minus svg { width: 18px; height: 18px; stroke-width: 2.5; }
+.menu-minus:active { background: var(--red); }
 .dish-btn:has(.ordered:not([hidden])), .dish-btn.added { box-shadow: inset 0 0 0 1px var(--red); border-color: var(--red); opacity: 1; }
 
 /* 点单 */

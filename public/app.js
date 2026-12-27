@@ -115,7 +115,7 @@ function renderMenu() {
              loading="${!group && index < 6 ? 'eager' : 'lazy'}">
         <span class="dish-label">${esc(name)}<span class="add">${icon('plus')}${icon('check')}</span></span>
         ${spicy ? '<span class="spicy">辣</span>' : ''}
-        <span class="ordered" hidden></span>
+        <span class="ordered" hidden><span class="ordered-text"></span><span class="menu-minus" data-minus-dish="${esc(name)}" role="button" aria-label="减少${esc(name)}份数">${icon('minus')}</span></span>
       </button>`).join('')).join('');
 }
 
@@ -141,7 +141,7 @@ function showQuantities(active) {
     const qty = quantities.get(btn.dataset.dish);
     const label = btn.querySelector('.ordered');
     label.hidden = !qty;
-    label.textContent = qty ? `已点 ${qty} 份` : '';
+    btn.querySelector('.ordered-text').textContent = qty ? `已点 ${qty} 份` : '';
   }
   $('activeCount').hidden = !active.length;
   $('activeCount').textContent = active.length;
@@ -153,7 +153,7 @@ function orderCard(o) {
   if (o.status === 'pending' || o.status === 'cooking') {
     actions.push(`
       <span class="qty">
-        <button type="button" data-act="minus" data-id="${o.id}" aria-label="减少${esc(o.dish)}份数" ${o.quantity <= 1 ? 'disabled' : ''}>${icon('minus')}</button>
+        <button type="button" data-act="minus" data-id="${o.id}" aria-label="${o.quantity <= 1 ? `取消${esc(o.dish)}` : `减少${esc(o.dish)}份数`}">${icon('minus')}</button>
         <span>${o.quantity} 份</span>
         <button type="button" data-act="plus" data-id="${o.id}" aria-label="增加${esc(o.dish)}份数" ${o.quantity >= 20 ? 'disabled' : ''}>${icon('plus')}</button>
       </span>`);
@@ -294,7 +294,36 @@ async function placeOrder(dish, btn) {
   }
 }
 
+const busyDishes = new Set();
+async function decrementDish(dish) {
+  if (busyDishes.has(dish)) return;
+  busyDishes.add(dish);
+  try {
+    const state = await api('/api/state');
+    const active = state.orders
+      .filter((o) => o.dish === dish && (o.status === 'pending' || o.status === 'cooking'))
+      .sort((a, b) => (a.status === b.status ? b.id - a.id : a.status === 'pending' ? -1 : 1));
+    const order = active[0];
+    if (!order) { toast('这道菜不在单子上了'); return; }
+    if (order.quantity <= 1) {
+      if (!confirm(`取消${dish}吗？`)) return;
+      await api(`/api/orders/${order.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'cancelled' }) });
+      toast(`已取消 · ${dish}`);
+    } else {
+      await api(`/api/orders/${order.id}`, { method: 'PATCH', body: JSON.stringify({ quantity: order.quantity - 1 }) });
+      toast(`已减 1 份 · ${dish}`);
+    }
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    busyDishes.delete(dish);
+    refresh();
+  }
+}
+
 $('menu').addEventListener('click', (e) => {
+  const minus = e.target.closest('[data-minus-dish]');
+  if (minus) { decrementDish(minus.dataset.minusDish); return; }
   const btn = e.target.closest('[data-dish]');
   if (btn) placeOrder(btn.dataset.dish, btn);
 });
@@ -333,8 +362,14 @@ ordersEl.addEventListener('click', async (e) => {
       const state = await api('/api/state');
       const order = state.orders.find((o) => String(o.id) === id);
       if (!order) return;
-      const quantity = Math.min(20, Math.max(1, order.quantity + (act === 'plus' ? 1 : -1)));
-      await api(`/api/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ quantity }) });
+      if (act === 'minus' && order.quantity <= 1) {
+        if (!confirm('取消这道菜吗？')) return;
+        await api(`/api/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'cancelled' }) });
+        toast('已取消');
+      } else {
+        const quantity = Math.min(20, Math.max(1, order.quantity + (act === 'plus' ? 1 : -1)));
+        await api(`/api/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ quantity }) });
+      }
     } else {
       await api(`/api/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ status: act }) });
       toast(act === 'cooking' ? '开始做了' : act === 'done' ? '做好了，开饭' : '已取消');
