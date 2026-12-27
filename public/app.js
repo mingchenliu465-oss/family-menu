@@ -1,18 +1,18 @@
 'use strict';
 
 const MENU = [
-  { cat: '荤菜', dishes: [
+  { cat: '荤菜', icon: 'drumstick', dishes: [
     ['红烧排骨', 'ribs'], ['糖醋里脊', 'sweet-pork'], ['可乐鸡翅', 'wings'], ['青椒肉丝', 'pepper-pork'],
     ['番茄炒蛋', 'eggs'], ['土豆炖牛肉', 'beef'], ['辣子鸡', 'chili-chicken', true], ['回锅肉', 'twice-cooked-pork', true],
   ] },
-  { cat: '素菜', dishes: [
+  { cat: '素菜', icon: 'leaf', dishes: [
     ['酸辣土豆丝', 'potatoes', true], ['清炒西兰花', 'broccoli'], ['干煸豆角', 'beans', true],
     ['地三鲜', 'disanxian'], ['蒜蓉生菜', 'lettuce'], ['麻婆豆腐', 'tofu', true],
   ] },
-  { cat: '汤', dishes: [
+  { cat: '汤', icon: 'soup', dishes: [
     ['紫菜蛋花汤', 'seaweed-soup'], ['番茄鸡蛋汤', 'tomato-soup'], ['排骨玉米汤', 'corn-soup'],
   ] },
-  { cat: '主食', dishes: [
+  { cat: '主食', icon: 'wheat', dishes: [
     ['米饭', 'rice'], ['蛋炒饭', 'fried-rice'], ['葱油拌面', 'noodles'], ['饺子', 'dumplings'],
   ] },
 ];
@@ -29,6 +29,10 @@ const busyOrders = new Set();
 const $ = (id) => document.getElementById(id);
 const ordersEl = $('orders');
 const messagesEl = $('messages');
+
+function icon(name) {
+  return `<svg aria-hidden="true"><use href="assets/icons.svg#${name}"/></svg>`;
+}
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
@@ -90,8 +94,10 @@ function applyRole() {
   $('roleSon').setAttribute('aria-pressed', !dad);
   $('roleDad').setAttribute('aria-pressed', dad);
   $('greeting').textContent = dad ? '爸爸的厨房' : '今天想吃什么？';
-  $('roleHint').textContent = dad ? '有新点单时，这里会提醒你。' : '点一下菜名，爸爸就能看到。';
-  $('msgInput').placeholder = dad ? '回复洺辰' : '给爸爸留言';
+  $('listTitle').textContent = dad ? '厨房点单' : '我的点单';
+  $('roleHint').textContent = dad ? '洺辰点菜，这里接单。' : '你来点菜，爸爸下厨。';
+  $('menuCard').setAttribute('aria-label', dad ? '给家里加菜' : '菜单');
+  $('msgInput').placeholder = dad ? '回复洺辰…' : '给爸爸留言…';
   $('msgDot').hidden = $('orderDot').hidden = $('toast').hidden = true;
   showView(dad ? 'orderCard' : 'menuCard');
   if (lastState) renderState(lastState);
@@ -99,44 +105,64 @@ function applyRole() {
 }
 
 function renderMenu() {
-  const categories = ['全部', ...MENU.map(({ cat }) => cat)];
-  $('categories').innerHTML = categories.map((cat, index) =>
-    `<button aria-pressed="${index === 0}">${esc(cat)}</button>`).join('');
-  $('menu').innerHTML = MENU.map(({ cat, dishes }) =>
-    dishes.map(([name, image, spicy]) => `
+  const categories = [{ cat: '全部', icon: 'layout-grid' }, ...MENU];
+  $('categories').innerHTML = categories.map(({ cat, icon: symbol }, index) =>
+    `<button data-filter="${esc(cat)}" aria-pressed="${index === 0}">${icon(symbol)}${esc(cat)}</button>`).join('');
+  $('menu').innerHTML = MENU.map(({ cat, dishes }, group) =>
+    dishes.map(([name, image, spicy], index) => `
       <button type="button" class="dish-btn" data-dish="${esc(name)}" data-cat="${esc(cat)}">
-        <img src="images/${image}.webp" alt="" loading="lazy">
-        <span class="dish-label">${esc(name)}
-          <svg aria-hidden="true"><use href="#plus"/></svg>
-        </span>
+        <img src="images/${image}.webp" width="340" height="305" alt=""
+             loading="${!group && index < 6 ? 'eager' : 'lazy'}">
+        <span class="dish-label">${esc(name)}<span class="add">${icon('plus')}${icon('check')}</span></span>
         ${spicy ? '<span class="spicy">辣</span>' : ''}
+        <span class="ordered" hidden></span>
       </button>`).join('')).join('');
 }
 
 $('categories').addEventListener('click', (e) => {
   const filter = e.target.closest('button');
   if (!filter) return;
+  const cat = filter.dataset.filter;
+  // 选菜时分类栏停在屏幕上方，切换后从该分类的第一道菜开始。
+  const scrolled = $('menuCard').getBoundingClientRect().top < 0;
   for (const btn of $('categories').children) btn.setAttribute('aria-pressed', btn === filter);
   for (const btn of $('menu').children) {
-    btn.hidden = filter.textContent !== '全部' && btn.dataset.cat !== filter.textContent;
+    btn.hidden = cat !== '全部' && btn.dataset.cat !== cat;
   }
+  if (scrolled) $('menuCard').scrollIntoView({ block: 'start' });
 });
+
+function showQuantities(active) {
+  const quantities = new Map();
+  for (const o of active) {
+    quantities.set(o.dish, (quantities.get(o.dish) || 0) + o.quantity);
+  }
+  for (const btn of $('menu').children) {
+    const qty = quantities.get(btn.dataset.dish);
+    const label = btn.querySelector('.ordered');
+    label.hidden = !qty;
+    label.textContent = qty ? `已点 ${qty} 份` : '';
+  }
+  $('activeCount').hidden = !active.length;
+  $('activeCount').textContent = active.length;
+  $('activeCount').setAttribute('aria-label', `${active.length} 道菜待做或在做`);
+}
 
 function orderCard(o) {
   const actions = [];
   if (o.status === 'pending' || o.status === 'cooking') {
     actions.push(`
       <span class="qty">
-        <button type="button" data-act="minus" data-id="${o.id}" aria-label="减少份数" ${o.quantity <= 1 ? 'disabled' : ''}>−</button>
+        <button type="button" data-act="minus" data-id="${o.id}" aria-label="减少${esc(o.dish)}份数" ${o.quantity <= 1 ? 'disabled' : ''}>${icon('minus')}</button>
         <span>${o.quantity} 份</span>
-        <button type="button" data-act="plus" data-id="${o.id}" aria-label="增加份数" ${o.quantity >= 20 ? 'disabled' : ''}>+</button>
+        <button type="button" data-act="plus" data-id="${o.id}" aria-label="增加${esc(o.dish)}份数" ${o.quantity >= 20 ? 'disabled' : ''}>${icon('plus')}</button>
       </span>`);
   }
   if (role === 'dad' && o.status === 'pending') {
-    actions.push(`<button type="button" class="act-btn start" data-act="cooking" data-id="${o.id}">开始做</button>`);
+    actions.push(`<button type="button" class="act-btn start" data-act="cooking" data-id="${o.id}">${icon('cooking-pot')}开始做</button>`);
   }
   if (role === 'dad' && o.status === 'cooking') {
-    actions.push(`<button type="button" class="act-btn finish" data-act="done" data-id="${o.id}">做好了</button>`);
+    actions.push(`<button type="button" class="act-btn finish" data-act="done" data-id="${o.id}">${icon('circle-check')}做好了</button>`);
   }
   if (role === 'son' && o.status === 'pending') {
     actions.push(`<button type="button" class="act-btn cancel" data-act="cancelled" data-id="${o.id}">取消这道</button>`);
@@ -145,15 +171,17 @@ function orderCard(o) {
   return `
     <div class="order ${o.status}" data-order="${o.id}">
       <div class="order-head">
-        ${image ? `<img src="images/${image}.webp" alt="">` : ''}
-        <span class="order-dish">${esc(o.dish)}</span>
-        <span class="badge ${o.status}">${STATUS_TEXT[o.status] || o.status}</span>
-        ${o.status === 'done' || o.status === 'cancelled' ? `<span>${o.quantity} 份</span>` : ''}
+        ${image ? `<img src="images/${image}.webp" width="68" height="60" alt="">` : ''}
+        <div class="order-info">
+          <span class="order-dish">${esc(o.dish)}</span>
+          <div class="order-time">${o.created_by === 'dad' ? '爸爸' : '洺辰'} · ${fmtTime(o.created_at)}</div>
+        </div>
+        <div class="order-status">
+          <span class="badge ${o.status}">${STATUS_TEXT[o.status]}</span>
+          ${!actions.length ? `<span>${o.quantity} 份</span>` : ''}
+        </div>
       </div>
-      <div class="order-meta">
-        ${o.created_by === 'dad' ? '爸爸' : '洺辰'} ${fmtTime(o.created_at)} 点的
-        ${o.note ? `<strong>备注：${esc(o.note)}</strong>` : ''}
-      </div>
+      ${o.note ? `<div class="order-meta">${icon('notebook-pen')}<strong>备注：${esc(o.note)}</strong></div>` : ''}
       ${actions.length ? `<div class="order-actions">${actions.join('')}</div>` : ''}
     </div>`;
 }
@@ -164,6 +192,7 @@ function renderState(state) {
   );
   const pending = orders.filter((o) => o.status === 'pending');
   const cooking = orders.filter((o) => o.status === 'cooking');
+  showQuantities([...pending, ...cooking]);
   const newCount = pending.filter((o) => o.created_by === 'son').length;
   $('pendingCount').textContent = [
     pending.length && `${pending.length} 待做`,
@@ -172,20 +201,24 @@ function renderState(state) {
   $('newOrders').hidden = role !== 'dad' || !newCount;
   $('newText').textContent = `新点单 · 洺辰点了 ${newCount} 道菜`;
   $('clearDone').hidden = orders.length === pending.length + cooking.length;
+  const focus = ordersEl.contains(document.activeElement) ? document.activeElement.dataset : null;
   ordersEl.innerHTML = orders.length
     ? orders.map(orderCard).join('')
     : `<div class="empty">
-        <svg aria-hidden="true"><use href="#bowl"/></svg>
-        ${role === 'dad' ? '还没有人点菜，爸爸先歇会儿吧。' : '还没点菜，挑几道爱吃的吧！'}
+        ${icon('cooking-pot')}
+        ${role === 'dad' ? '还没有人点菜，爸爸先歇会儿吧。' : '还没点菜，挑两道爱吃的吧！'}
       </div>`;
+  if (focus?.act) {
+    ordersEl.querySelector(`[data-id="${focus.id}"][data-act="${focus.act}"]`)?.focus({ preventScroll: true });
+  }
   for (const id of busyOrders) setOrderBusy(id, true);
 
   messagesEl.innerHTML = state.messages.length
     ? state.messages.map((m) => `
-        <div class="msg">
+        <div class="msg${m.author === role ? ' own' : ''}">
           <span class="msg-who ${m.author}">${m.author === 'dad' ? '爸爸' : '洺辰'}</span>
           <span class="msg-time">${fmtTime(m.created_at)}</span>
-          <div>${esc(m.text)}</div>
+          <div class="bubble">${esc(m.text)}</div>
         </div>`).join('')
     : `<div class="empty">${role === 'dad' ? '想和洺辰说点什么？' : '想和爸爸说点什么？'}</div>`;
 }
@@ -274,7 +307,7 @@ $('customToggle').addEventListener('click', () => {
 });
 $('customBtn').addEventListener('click', () => {
   const dish = $('customDish').value.trim();
-  if (!dish) { toast('先写菜名'); return; }
+  if (!dish) { $('customDish').focus(); toast('先写菜名'); return; }
   placeOrder(dish, $('customBtn'));
 });
 $('customDish').addEventListener('keydown', (e) => {
@@ -291,6 +324,7 @@ ordersEl.addEventListener('click', async (e) => {
   if (!btn) return;
   const id = btn.dataset.id;
   const act = btn.dataset.act;
+  if (act === 'cancelled' && !confirm('取消这道菜吗？')) return;
   if (busyOrders.has(id)) return;
   busyOrders.add(id);
   setOrderBusy(id, true);
@@ -327,7 +361,7 @@ $('clearDone').addEventListener('click', async () => {
 
 async function sendMessage() {
   const text = $('msgInput').value.trim();
-  if (!text) { toast('先写留言'); return; }
+  if (!text) { $('msgInput').focus(); toast('先写留言'); return; }
   $('msgBtn').disabled = true;
   try {
     await api('/api/messages', {
